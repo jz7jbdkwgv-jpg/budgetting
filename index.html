@@ -36,7 +36,7 @@ img.th{max-width:100%;max-height:200px;border-radius:10px;margin-top:8px}.chk la
 <div id="sheet" hidden></div><div id="ld" hidden>Reading receipt…</div>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const DEF={cats:'Food, Shopping, Personal Care, Grab, Transportation, Groceries, Entertainment',methods:"Touch 'n Go, DuitNow, Debit Card, Credit Card, GrabPay, Cash",cols:['date','time','desc','cat','method','amt'],key:'',model:'gemini-3.8-flash',fb:'gemini-3.5-flash-lite',learn:{},last:0,since:Date.now()};
+const DEF={cats:'Food, Shopping, Personal Care, Grab, Transportation, Groceries, Entertainment',methods:"Touch 'n Go, DuitNow, Debit Card, Credit Card, GrabPay, Cash",cols:['date','time','desc','cat','method','amt'],key:'',model:'gemini-3.5-flash-lite',fb:'gemini-3.8-flash',learn:{},last:0,since:Date.now()};
 let S={...DEF,...JSON.parse(localStorage.s||'{}')},E=[],tab='e',F={m:'',c:'',p:''},IM=new Date().toISOString().slice(0,7);
 const save=()=>localStorage.s=JSON.stringify(S),list=s=>s.split(',').map(x=>x.trim()).filter(Boolean);
 const fmt=n=>'RM '+n.toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2});
