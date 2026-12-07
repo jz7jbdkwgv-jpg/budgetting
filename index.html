@@ -36,7 +36,7 @@ img.th{max-width:100%;max-height:200px;border-radius:10px;margin-top:8px}.chk la
 <div id="sheet" hidden></div><div id="ld" hidden>Reading receipt…</div>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const DEF={cats:'Food, Shopping, Personal Care, Grab, Transportation, Groceries, Entertainment',methods:"Touch 'n Go, DuitNow, Debit Card, Credit Card, GrabPay, Cash",cols:['date','time','desc','cat','method','amt'],key:'',model:'gemini-3.5-flash-lite',fb:'gemini-3.8-flash',learn:{},last:0,since:Date.now()};
+const DEF={cats:'Food, Shopping, Personal Care, Grab, Transportation, Groceries, Entertainment',methods:"Touch 'n Go, DuitNow, Debit Card, Credit Card, GrabPay, Cash",cols:['date','time','desc','cat','method','amt'],key:'',model:'gemini-3.8-flash',fb:'gemini-3.5-flash-lite',learn:{},last:0,since:Date.now()};
 let S={...DEF,...JSON.parse(localStorage.s||'{}')},E=[],tab='e',F={m:'',c:'',p:''},IM=new Date().toISOString().slice(0,7);
 const save=()=>localStorage.s=JSON.stringify(S),list=s=>s.split(',').map(x=>x.trim()).filter(Boolean);
 const fmt=n=>'RM '+n.toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -48,8 +48,8 @@ const shrink=(f,max,q)=>new Promise((r,j)=>{const i=new Image();i.onload=()=>{co
 function banner(t,fn,b='OK'){const d=document.createElement('div');d.className='bn';d.innerHTML=`<span>${t}</span><button>${b}</button>`;d.querySelector('button').onclick=()=>{fn();d.remove()};$('#bn').append(d)}
 const N=t=>({type:t,nullable:true});
 async function extract(b64){
- const prompt=`Read this receipt or payment screenshot (Malaysia, RM). Never guess: use null for anything not clearly visible. total = final amount actually paid (after tax, discount, rounding; not subtotal, change or cash given). date = YYYY-MM-DD. time = HH:MM 24h. method must be one of [${S.methods}] or null. category must be one of [${S.cats}] or null; GrabFood orders are Food (method GrabPay unless shown otherwise); Grab rides are Grab. merchant = store name. desc = short simple phrase like "Sushi - dinner" or "Home to office". clarity = 0 to 1, how readable the image is.`;
- const call=(m,t)=>fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(S.key)}`,{method:'POST',signal:AbortSignal.timeout(40000),headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:'image/jpeg',data:b64.split(',')[1]}}]}],generationConfig:{...(t?{thinkingConfig:{thinkingLevel:'low'}}:{}),responseMimeType:'application/json',responseSchema:{type:'OBJECT',properties:{total:N('NUMBER'),date:N('STRING'),time:N('STRING'),method:N('STRING'),category:N('STRING'),merchant:N('STRING'),desc:N('STRING'),clarity:{type:'NUMBER'}},required:['clarity']}}})});
+ const prompt=`Read this receipt or payment screenshot (Malaysia, RM). Never guess: use null for anything not clearly visible. total = final amount actually paid (after tax, discount, rounding; not subtotal, change or cash given). dateText = the date exactly as printed, copied character by character. date = that same date as YYYY-MM-DD. Malaysian dates are day first: 03/12/2025, 03.12.2025 and 03-12-2025 all mean 3 December 2025, never March 12. Never swap day and month. time = HH:MM 24h. method must be one of [${S.methods}] or null. category must be one of [${S.cats}] or null; GrabFood orders are Food (method GrabPay unless shown otherwise); Grab rides are Grab. merchant = store name. desc = short simple phrase like "Sushi - dinner" or "Home to office". clarity = 0 to 1, how readable the image is.`;
+ const call=(m,t)=>fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(S.key)}`,{method:'POST',signal:AbortSignal.timeout(40000),headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:'image/jpeg',data:b64.split(',')[1]}}]}],generationConfig:{...(t?{thinkingConfig:{thinkingLevel:'low'}}:{}),responseMimeType:'application/json',responseSchema:{type:'OBJECT',properties:{total:N('NUMBER'),date:N('STRING'),dateText:N('STRING'),time:N('STRING'),method:N('STRING'),category:N('STRING'),merchant:N('STRING'),desc:N('STRING'),clarity:{type:'NUMBER'}},required:['clarity']}}})});
  const go=async(m,t)=>{try{return await call(m,t)}catch(e){return{ok:false,status:504}}};
  let r;for(const m of[S.model,S.fb].filter(Boolean)){for(let i=0;i<3;i++){r=await go(m,1);if(r.status==400)r=await go(m,0);if(![500,503].includes(r.status))break;await new Promise(z=>setTimeout(z,1500*(i+1)))}if(r.ok||![500,503,504,404,429].includes(r.status))break}
  if(!r.ok)throw new Error(r.status==429?'Rate limit reached. Wait a minute and try again.':r.status==504?'Gemini took too long to respond. Try again.':r.status==503||r.status==500?'Gemini is busy right now. Try again in a minute.':r.status==404?'Model not found. Change the model name in Settings.':r.status==400||r.status==403?'API key rejected. Check it in Settings.':'API error '+r.status);
@@ -58,8 +58,9 @@ $('#file').onchange=async ev=>{const f=ev.target.files[0];ev.target.value='';if(
  if(!S.key){alert('Add your Gemini API key in Settings first.');tab='s';render();return}
  $('#ld').hidden=false;
  try{const [big,img]=await Promise.all([shrink(f,1100,.8),shrink(f,480,.6)]);const a=await extract(big);
+  let d=a.date||'';const dm=(a.dateText||'').match(/(^|\D)(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4}|\d{2})(?!\d)/);if(dm&&+dm[2]<=31&&+dm[3]<=12)d=`${dm[4].length==2?'20'+dm[4]:dm[4]}-${dm[3].padStart(2,'0')}-${dm[2].padStart(2,'0')}`;
   const m=(a.merchant||'').trim(),lc=S.learn[m.toLowerCase()],list_=list(S.cats);
-  const e={date:a.date||'',time:a.time||'',amt:a.total??'',cat:lc||(list_.find(c=>c.toLowerCase()==(a.category||'').toLowerCase())||''),method:list(S.methods).find(c=>c.toLowerCase()==(a.method||'').toLowerCase())||'',desc:[m,a.desc].filter(Boolean).join(' - '),m,img};
+  const e={date:d,dt:a.dateText||'',time:a.time||'',amt:a.total??'',cat:lc||(list_.find(c=>c.toLowerCase()==(a.category||'').toLowerCase())||''),method:list(S.methods).find(c=>c.toLowerCase()==(a.method||'').toLowerCase())||'',desc:[m,a.desc].filter(Boolean).join(' - '),m,img};
   $('#ld').hidden=true;form(e,{scan:1,unclear:a.clarity<.5||(a.total==null&&!a.date)})}
  catch(x){$('#ld').hidden=true;alert(x.message||'Could not read the receipt. Try again or add it manually.')}};
 function form(e,o={}){const ms=list(S.methods),cs=list(S.cats),ed=e.id&&E.some(x=>x.id==e.id);
@@ -69,7 +70,7 @@ function form(e,o={}){const ms=list(S.methods),cs=list(S.cats),ed=e.id&&E.some(x
  ${o.unclear?'<div class=warn>This photo looks unclear. Retake it for better results, or fill in the details yourself.<br><br><button id=rt>Retake photo</button></div>':''}
  ${o.scan&&!o.unclear?'<p class=mut>Fields in red were not detected. Fill them in before saving.</p>':''}
  ${e.img?`<img class=th src="${e.img}">`:''}
- <label id=l_date>Date<input id=date type=date value="${esc(e.date)}"></label><label>Time (optional)<input id=time type=time value="${esc(e.time)}"></label>
+ <label id=l_date>Date<input id=date type=date value="${esc(e.date)}">${o.scan&&e.dt?`<span class=mut>Printed on receipt: ${esc(e.dt)}</span>`:''}</label><label>Time (optional)<input id=time type=time value="${esc(e.time)}"></label>
  <label id=l_amt>Amount (RM)<input id=amt type=number step=0.01 inputmode=decimal value="${esc(e.amt)}"></label>
  <label id=l_cat>Category${sel('cat',cs,e.cat)}</label><label id=l_method>Payment method${sel('method',ms,e.method)}</label>
  <label id=l_desc>Description (store and what for)<input id=desc value="${esc(e.desc)}"></label>
